@@ -85,6 +85,51 @@ test.describe.serial('Test Env Modal', () => {
     await expect(dialog).toHaveCount(0);
   });
 
+  for (const separator of ['_', '/']) {
+    test(`a fork named with "${separator}" survives a reload`, async ({
+      page,
+      request,
+    }) => {
+      const source = `fork-source-${Date.now()}`;
+      const fork = `${source}_copy`;
+      try {
+        const response = await request.post('/events', {
+          data: {
+            eid: source,
+            data: [{ type: 'text', content: 'forked text' }],
+          },
+        });
+        expect(response.ok()).toBeTruthy();
+        // The root page opens the envs this browser used last.
+        await page.evaluate(
+          (eid) => localStorage.setItem('envIDs', JSON.stringify([eid])),
+          source
+        );
+        await page.reload();
+        const selected = page.locator('.rc-tree-select-selection-item');
+        await expect(selected).toContainText([source]);
+
+        await page.locator(envbutton).click();
+        await page
+          .locator(envmodal + 'input[type="text"]')
+          .fill(`${source}${separator}copy`);
+        await page.getByRole('button', { name: 'Fork', exact: true }).click();
+        await page.locator(envmodal).press('Escape');
+        await expect(selected).toContainText([fork]);
+
+        await page.reload();
+        await expect(selected).toContainText([fork]);
+        await expect(page.locator('.content-text')).toContainText(
+          'forked text'
+        );
+      } finally {
+        for (const eid of [source, fork]) {
+          await request.post('/delete_env', { data: { eid } });
+        }
+      }
+    });
+  }
+
   test('Env Modal forks envs', async ({ page }) => {
     // initialize any env
     await runDemo(page, 'text_fork_part1', { env: env });

@@ -685,8 +685,10 @@ const App = () => {
     });
   };
 
-  const onEnvSave = (env) => {
-    if (!connected) {
+  const onEnvSave = (name) => {
+    // The server saves the env under this form of the name.
+    const env = name.trim().replace(/[/\\]/g, '_');
+    if (!connected || !env) {
       return;
     }
 
@@ -733,6 +735,7 @@ const App = () => {
       envIDs: [env],
       layoutID: env !== prev.envIDs[0] ? DEFAULT_LAYOUT : prev.layoutID,
     }));
+    localStorage.setItem('envIDs', JSON.stringify([env]));
   };
 
   const focusPane = (paneID, callback) => {
